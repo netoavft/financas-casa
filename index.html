@@ -252,7 +252,7 @@ label{font-size:15px;padding:6px 0}
     if(!em){msg.textContent='Digite seu e-mail primeiro.';$('email').focus();return;}
     msg.textContent='Enviando…';
     const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});
-    msg.textContent=error?'Não deu: '+error.message:'Pronto. Abra o link que chegou no seu e-mail para criar a senha.';
+    msg.textContent=error?(/rate limit/i.test(error.message)?'Muitos e-mails em pouco tempo. Use o link do convite que já chegou no seu e-mail, ou tente de novo daqui a 1 hora.':'Não deu: '+error.message):'Pronto. Abra o link que chegou no seu e-mail para criar a senha.';
   };
   $('fn').onsubmit=async e=>{
     e.preventDefault();
