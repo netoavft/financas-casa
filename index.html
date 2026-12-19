@@ -192,6 +192,7 @@ label{font-size:15px;padding:6px 0}
 #entrar h1{font-size:22px;margin:0 0 6px}#entrar p{color:var(--mute);margin:0 0 16px}
 #entrar input{width:100%;box-sizing:border-box;min-height:52px;padding:10px 14px;font:17px var(--font);border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
 #entrar button{margin-top:12px;width:100%;min-height:52px;font:600 17px var(--font);border:0;border-radius:12px;background:linear-gradient(135deg,var(--c1,#257de0),var(--c2,#0f9d8a));color:#fff;cursor:pointer}
+#entrar button.sec{background:none;color:var(--c1,#257de0);border:2px solid var(--c1,#257de0)}
 #entrar .msg{margin-top:12px;min-height:1.5em;color:var(--mute)}
 #sair{position:fixed;right:14px;bottom:14px;z-index:9;min-height:44px;padding:8px 16px;font:inherit;font-size:15px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--mute);cursor:pointer}
 </style>
@@ -200,33 +201,66 @@ label{font-size:15px;padding:6px 0}
 <body>
 <div id="entrar" hidden>
 <h1>Controle financeiro da casa</h1>
-<p>Digite seu e-mail. Chega um link para entrar.</p>
-<form id="fe"><input type="email" id="email" required autocomplete="email" placeholder="seu e-mail"><button type="submit">Receber o link</button></form>
+<form id="fe">
+<p>Entre com seu e-mail e senha.</p>
+<input type="email" id="email" required autocomplete="username" placeholder="seu e-mail">
+<input type="password" id="senha" required autocomplete="current-password" placeholder="senha" style="margin-top:10px">
+<button type="submit">Entrar</button>
+<button type="button" class="sec" id="esqueci">Criar ou trocar minha senha</button>
+</form>
+<form id="fn" hidden>
+<p>Crie sua senha (mínimo 8 letras ou números).</p>
+<input type="password" id="nova" required minlength="8" autocomplete="new-password" placeholder="nova senha">
+<input type="password" id="nova2" required minlength="8" autocomplete="new-password" placeholder="repita a senha" style="margin-top:10px">
+<button type="submit">Salvar senha e entrar</button>
+</form>
 <div class="msg" id="msg"></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script>
 (async()=>{
+  const h=location.hash,criar=/type=(invite|recovery|signup)/.test(h);
   const sb=supabase.createClient(CASA.url,CASA.chave);
-  const caixa=document.getElementById('entrar'),msg=document.getElementById('msg');
+  const $=id=>document.getElementById(id),caixa=$('entrar'),msg=$('msg');
+  const limpa=()=>history.replaceState(null,'',location.pathname);
   async function abrir(){
     const {data,error}=await sb.from('casa_pagina').select('conteudo,atualizado_em').eq('id',1).maybeSingle();
-    if(error||!data){caixa.hidden=false;msg.textContent='Este e-mail não tem acesso.';await sb.auth.signOut();return;}
+    if(error||!data){caixa.hidden=false;$('fe').hidden=false;$('fn').hidden=true;msg.textContent='Este e-mail não tem acesso.';await sb.auth.signOut();return;}
     const c=data.conteudo;
     document.body.insertAdjacentHTML('afterbegin',c.corpo);caixa.remove();
     const s=document.createElement('script');s.textContent=c.app;document.body.appendChild(s);
     const b=document.createElement('button');b.id='sair';b.textContent='Sair';b.onclick=async()=>{await sb.auth.signOut();location.reload();};document.body.appendChild(b);
-    if(location.hash&&document.querySelector(location.hash))document.querySelector(location.hash).scrollIntoView();
   }
+  function pedeSenha(){caixa.hidden=false;$('fe').hidden=true;$('fn').hidden=false;msg.textContent='';$('nova').focus();}
+  let modoSenha=criar;
+  sb.auth.onAuthStateChange((ev,s)=>{if(ev==='PASSWORD_RECOVERY'){modoSenha=true;pedeSenha();}});
+  // o link do e-mail traz a sessão no endereço; espera o supabase ler
+  if(criar)await new Promise(r=>setTimeout(r,300));
   const {data:{session}}=await sb.auth.getSession();
-  if(session){await abrir();return;}
-  caixa.hidden=false;
-  sb.auth.onAuthStateChange((ev,s)=>{if(s&&!document.getElementById('sair'))abrir();});
-  document.getElementById('fe').onsubmit=async e=>{
-    e.preventDefault();msg.textContent='Enviando…';
-    const {error}=await sb.auth.signInWithOtp({email:document.getElementById('email').value.trim().toLowerCase(),options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});
-    msg.textContent=error?'Não deu: '+error.message:'Pronto. Abra o link que chegou no seu e-mail.';
+  if(session&&modoSenha){limpa();pedeSenha();}
+  else if(session){limpa();await abrir();return;}
+  else caixa.hidden=false;
+  $('fe').onsubmit=async e=>{
+    e.preventDefault();msg.textContent='Entrando…';
+    const {error}=await sb.auth.signInWithPassword({email:$('email').value.trim().toLowerCase(),password:$('senha').value});
+    if(error){msg.textContent=/invalid/i.test(error.message)?'E-mail ou senha errados. Se ainda não criou a senha, toque em "Criar ou trocar minha senha".':'Não deu: '+error.message;return;}
+    msg.textContent='';await abrir();
+  };
+  $('esqueci').onclick=async()=>{
+    const em=$('email').value.trim().toLowerCase();
+    if(!em){msg.textContent='Digite seu e-mail primeiro.';$('email').focus();return;}
+    msg.textContent='Enviando…';
+    const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});
+    msg.textContent=error?'Não deu: '+error.message:'Pronto. Abra o link que chegou no seu e-mail para criar a senha.';
+  };
+  $('fn').onsubmit=async e=>{
+    e.preventDefault();
+    if($('nova').value!==$('nova2').value){msg.textContent='As duas senhas não são iguais.';return;}
+    msg.textContent='Salvando…';
+    const {error}=await sb.auth.updateUser({password:$('nova').value});
+    if(error){msg.textContent='Não deu: '+error.message;return;}
+    msg.textContent='';modoSenha=false;await abrir();
   };
 })();
 </script>
