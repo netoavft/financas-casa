@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Controle financeiro da casa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* livro-caixa: resumo em cima, depois o que já aconteceu, o que se repete e o simulador (campos amarelos) */
+  color-scheme:light;
+  --bg:#eef1f4;--card:#ffffff;--ink:#16222b;--mute:#566772;--line:#d5dce2;--grid:#e7e7e7;--axis:#c2c2c2;
+  --accent:#0f4c81;--field:#fff6c9;--field-line:#cdb548;
+  --pos:#006c10;--neg:#b3261e;--warn-bg:#fff0cf;--warn-ink:#6b4500;--info-bg:#e3eefa;--info-ink:#0f3d6b;
+  --s1:#257de0;--s2:#f47230;--s3:#00b894;
+  --font:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --disp:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  color-scheme:dark;
+  --bg:#0b0f12;--card:#191919;--ink:#e8edf0;--mute:#9aa8b1;--line:#2c353b;--grid:#303030;--axis:#474747;
+  --accent:#7db7ee;--field:#3a3414;--field-line:#8a7723;
+  --pos:#53c556;--neg:#ff8a80;--warn-bg:#3b2f10;--warn-ink:#f4d58a;--info-bg:#132a40;--info-ink:#b9d8f5;
+  --s1:#338ced;--s2:#e76624;--s3:#00a888;
+}}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0b0f12;--card:#191919;--ink:#e8edf0;--mute:#9aa8b1;--line:#2c353b;--grid:#303030;--axis:#474747;
+  --accent:#7db7ee;--field:#3a3414;--field-line:#8a7723;
+  --pos:#53c556;--neg:#ff8a80;--warn-bg:#3b2f10;--warn-ink:#f4d58a;--info-bg:#132a40;--info-ink:#b9d8f5;
+  --s1:#338ced;--s2:#e76624;--s3:#00a888;
+}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--font);overflow-x:clip}
+h1,h2,h3{font-family:var(--disp);font-weight:600;line-height:1.12;margin:0;text-wrap:balance}
+h1{font-size:clamp(28px,4vw,42px);max-width:24ch}
+h2{font-size:clamp(22px,2.4vw,28px)}
+h3{font-size:17px;font-family:var(--font);font-weight:600}
+a{color:var(--accent)}
+.wrap{max-width:1200px;margin:0 auto;padding:0 18px}
+header.top{padding:26px 0 14px}
+.eyebrow{margin:0 0 8px;color:var(--mute);font-size:13px;letter-spacing:.02em}
+.lead{color:var(--mute);max-width:70ch;margin:8px 0 0}
+nav.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav.nav .wrap{display:flex;gap:4px;overflow-x:auto;padding-top:6px;padding-bottom:6px}
+nav.nav a{flex:none;padding:8px 12px;border-radius:8px;color:var(--ink);text-decoration:none;font-weight:500;font-size:14px}
+nav.nav a:hover{background:var(--card)}
+section{padding-top:34px;scroll-margin-top:52px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-top:14px}
+.panel>h3{margin-bottom:4px}
+.note{font-size:13px;color:var(--mute);margin:4px 0 0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:6px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi .l{font-size:13px;color:var(--mute)}
+.kpi .v{font:600 27px/1.15 var(--disp);margin:6px 0 2px}
+.kpi .s{font-size:13px;color:var(--mute)}
+.avisos{display:grid;gap:8px;margin-top:14px}
+.aviso{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:10px;background:var(--info-bg);color:var(--info-ink)}
+.aviso.w{background:var(--warn-bg);color:var(--warn-ink)}
+.aviso i{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid currentColor;font:600 13px/16px var(--font);text-align:center;font-style:normal}
+.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.duo>.panel{margin-top:14px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal;min-width:200px}
+#tcen th:first-child,#tcen td:first-child{min-width:150px}
+th{font-weight:600;font-size:13px;color:var(--mute)}
+td.txt,th.txt{text-align:left;white-space:normal;min-width:180px}
+td.obs{text-align:left;white-space:normal;min-width:260px;color:var(--mute);font-size:13px}
+tr.grp td{background:var(--bg);font-weight:600;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--mute)}
+tr.tot td{font-weight:600;border-top:2px solid var(--line)}
+tr.forte td{background:var(--info-bg);color:var(--info-ink)}
+.nv{color:var(--mute);font-style:italic}
+.pos{color:var(--pos)}.neg{color:var(--neg)}
+form.prem{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:6px 26px}
+fieldset{border:0;padding:0;margin:0 0 6px}
+legend{font-weight:600;padding:0;margin-bottom:4px}
+label{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 0;font-size:14px}
+input[type=number],select{width:124px;flex:none;font:15px var(--font);padding:7px 9px;min-height:40px;border:1px solid var(--field-line);border-radius:8px;background:var(--field);color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.rows{display:grid;gap:2px;font-size:14px;font-variant-numeric:tabular-nums}
+.rows div{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--line)}
+.rows .big{font-weight:600;font-size:17px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin:8px 0 2px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:2px}
+.legend i.ref{width:18px;height:0;border-top:2px dashed var(--mute);border-radius:0}
+svg{display:block;max-width:100%}
+svg .g{stroke:var(--grid);stroke-width:1}
+svg .ax{stroke:var(--axis)}
+svg .tk{fill:var(--mute);font:11px var(--font)}
+svg .cap{fill:var(--ink);font:500 11px var(--font)}
+svg .refl{stroke:var(--mute);stroke-width:1.5;stroke-dasharray:6 4}
+svg .hit{fill:transparent;cursor:default}
+svg .hit:hover,svg .hit:focus{fill:color-mix(in srgb,var(--ink) 7%,transparent);outline:none}
+.hb{display:grid;grid-template-columns:minmax(0,210px) minmax(0,1fr) 84px;gap:10px;align-items:center;font-size:14px;padding:4px 0}
+.hb .ht{height:14px}
+.hb .ht i{display:block;height:100%;min-width:2px;border-radius:0 4px 4px 0;background:var(--s1)}
+.hb b{text-align:right;font-weight:500;font-variant-numeric:tabular-nums}
+@media(max-width:520px){.hb{grid-template-columns:minmax(0,130px) minmax(0,1fr) 76px}}
+.tip{position:fixed;z-index:20;pointer-events:none;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.18);max-width:280px;font-variant-numeric:tabular-nums}
+.tip b{display:block;margin-bottom:4px}
+.tip div{display:flex;justify-content:space-between;gap:14px}
+.tip i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+ul.lista{margin:8px 0 0;padding-left:20px;max-width:80ch}
+ul.lista li{margin:5px 0}
+footer{color:var(--mute);font-size:13px;padding:30px 0 50px}
+</style>
+
+<style>
+#entrar{max-width:420px;margin:12vh auto;padding:28px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+#entrar h1{font-size:22px;margin:0 0 6px}#entrar p{color:var(--mute);margin:0 0 16px}
+#entrar input{width:100%;box-sizing:border-box;padding:10px 12px;font:inherit;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+#entrar button{margin-top:12px;width:100%;padding:10px;font:inherit;font-weight:600;border:0;border-radius:8px;background:var(--ink);color:var(--bg);cursor:pointer}
+#entrar .msg{margin-top:12px;min-height:1.5em;color:var(--mute)}
+#sair{position:fixed;right:14px;bottom:14px;z-index:9;padding:6px 12px;font:inherit;font-size:13px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--mute);cursor:pointer}
+</style>
+<meta name="robots" content="noindex,nofollow">
+</head>
+<body>
+<div id="entrar" hidden>
+<h1>Controle financeiro da casa</h1>
+<p>Digite seu e-mail. Chega um link para entrar.</p>
+<form id="fe"><input type="email" id="email" required autocomplete="email" placeholder="seu e-mail"><button type="submit">Receber o link</button></form>
+<div class="msg" id="msg"></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script>
+(async()=>{
+  const sb=supabase.createClient(CASA.url,CASA.chave);
+  const caixa=document.getElementById('entrar'),msg=document.getElementById('msg');
+  async function abrir(){
+    const {data,error}=await sb.from('casa_pagina').select('conteudo,atualizado_em').eq('id',1).maybeSingle();
+    if(error||!data){caixa.hidden=false;msg.textContent='Este e-mail não tem acesso.';await sb.auth.signOut();return;}
+    const c=data.conteudo;
+    document.body.insertAdjacentHTML('afterbegin',c.corpo);caixa.remove();
+    const s=document.createElement('script');s.textContent=c.app;document.body.appendChild(s);
+    const b=document.createElement('button');b.id='sair';b.textContent='Sair';b.onclick=async()=>{await sb.auth.signOut();location.reload();};document.body.appendChild(b);
+    if(location.hash&&document.querySelector(location.hash))document.querySelector(location.hash).scrollIntoView();
+  }
+  const {data:{session}}=await sb.auth.getSession();
+  if(session){await abrir();return;}
+  caixa.hidden=false;
+  sb.auth.onAuthStateChange((ev,s)=>{if(s&&!document.getElementById('sair'))abrir();});
+  document.getElementById('fe').onsubmit=async e=>{
+    e.preventDefault();msg.textContent='Enviando…';
+    const {error}=await sb.auth.signInWithOtp({email:document.getElementById('email').value.trim().toLowerCase(),options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});
+    msg.textContent=error?'Não deu: '+error.message:'Pronto. Abra o link que chegou no seu e-mail.';
+  };
+})();
+</script>
+</body>
+</html>
